@@ -174,12 +174,12 @@ public class JMSDestinationDefinitionInjectionSource extends ResourceDefinitionI
             destination.get(SELECTOR.getName()).set(selector);
         }
         destination.get(ENTRIES).add(jndiName);
+        final ServiceName jmsQueueServiceName = JMSServices.getJmsQueueBaseServiceName(serverServiceName).append(queueName);
         Service<Queue> queueService;
         if(external) {
             // check @JMSDestinationDefinitions boolean property named enable-amq1-prefix for runtime queue
             final boolean enabledAMQ1Prefix = properties.containsKey(External.ENABLE_AMQ1_PREFIX.getName()) ? Boolean.valueOf(properties.get(External.ENABLE_AMQ1_PREFIX.getName())) : External.ENABLE_AMQ1_PREFIX.getDefaultValue().asBoolean();
             ServiceName pcfName= JMSServices.getPooledConnectionFactoryBaseServiceName(serverServiceName).append(resourceAdapter);
-            final ServiceName jmsQueueServiceName = JMSServices.getJmsQueueBaseServiceName(serverServiceName).append(queueName);
             queueService = ExternalJMSQueueService.installRuntimeQueueService(
                     DestinationConfiguration.Builder.getInstance()
                             .setResourceAdapter(resourceAdapter)
@@ -199,6 +199,8 @@ public class JMSDestinationDefinitionInjectionSource extends ResourceDefinitionI
         }
 
 
+        // The binding reads the queue from the service, so it must not be available before the service has started
+        serviceBuilder.requires(jmsQueueServiceName);
         inject(serviceBuilder, injector, queueService);
 
         //create the management registration
@@ -233,13 +235,13 @@ public class JMSDestinationDefinitionInjectionSource extends ResourceDefinitionI
         ModelNode destination = new ModelNode();
         destination.get(NAME).set(topicName);
         destination.get(ENTRIES).add(jndiName);
+        final ServiceName jmsTopicServiceName = JMSServices.getJmsTopicBaseServiceName(serverServiceName).append(topicName);
 
         Service<Topic> topicService;
         if(external) {
             // check @JMSDestinationDefinitions boolean property named enable-amq1-prefix for runtime topic
             final boolean enabledAMQ1Prefix = properties.containsKey(External.ENABLE_AMQ1_PREFIX.getName()) ? Boolean.valueOf(properties.get(External.ENABLE_AMQ1_PREFIX.getName())) : External.ENABLE_AMQ1_PREFIX.getDefaultValue().asBoolean();
             ServiceName pcfName = JMSServices.getPooledConnectionFactoryBaseServiceName(serverServiceName).append(resourceAdapter);
-            final ServiceName jmsTopicServiceName = JMSServices.getJmsTopicBaseServiceName(serverServiceName).append(topicName);
             topicService = ExternalJMSTopicService.installRuntimeTopicService(
                     DestinationConfiguration.Builder.getInstance()
                             .setResourceAdapter(resourceAdapter)
@@ -255,6 +257,8 @@ public class JMSDestinationDefinitionInjectionSource extends ResourceDefinitionI
         } else {
             topicService = JMSTopicService.installService(topicName, serverServiceName, serviceTarget);
         }
+        // The binding reads the topic from the service, so it must not be available before the service has started
+        serviceBuilder.requires(jmsTopicServiceName);
         inject(serviceBuilder, injector, topicService);
 
         //create the management registration
