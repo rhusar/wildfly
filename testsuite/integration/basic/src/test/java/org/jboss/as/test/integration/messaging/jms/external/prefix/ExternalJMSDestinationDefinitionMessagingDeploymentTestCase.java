@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.awaitility.Awaitility;
 import org.jboss.arquillian.container.test.api.Deployer;
 
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -244,9 +245,26 @@ public class ExternalJMSDestinationDefinitionMessagingDeploymentTestCase {
 
     @Test
     public void testSendMessage() throws Exception {
+        awaitTopicSubscription();
         sendAndReceiveMessage(true);
         sendAndReceiveMessage(false);
         checkRuntimeQueue();
+    }
+
+    /**
+     * The resource adapter activates the MDBs asynchronously, after the deployment has completed.
+     * Wait for the subscription queue of {@link TopicMDB}, so that the message sent to the topic is not lost.
+     */
+    private void awaitTopicSubscription() throws IOException {
+        JMSOperations ops = JMSOperationsProvider.getInstance(managementClient.getControllerClient());
+        if (!ops.isRemoteBroker()) {
+            Awaitility.await().atMost(TimeoutUtil.adjust(10), TimeUnit.SECONDS).until(() -> {
+                Set<String> queues = listRuntimeQueues(managementClient);
+                queues.removeAll(initialQueues);
+                queues.remove(QUEUE_NAME);
+                return !queues.isEmpty();
+            });
+        }
     }
 
     private void sendAndReceiveMessage(boolean sendToQueue) throws Exception {

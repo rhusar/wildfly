@@ -68,7 +68,7 @@ public class AnnotatedMessagingServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        boolean useTopic = req.getParameterMap().containsKey("topic");
+        boolean useTopic = "topic".equals(req.getParameter("destination"));
         final Destination destination = useTopic ? topic : queue;
         final String text = req.getParameter("text");
 
